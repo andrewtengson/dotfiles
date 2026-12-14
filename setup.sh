@@ -116,8 +116,6 @@ ln -sfn "$PWD/ai/pi/keybindings.json" "$HOME/.pi/agent/keybindings.json"
 ln -sfn "$PWD/ai/steering.md" "$HOME/.pi/agent/AGENTS.md"
 ln -sfn "$PWD/ai/pi/themes" "$HOME/.pi/agent/themes"
 ln -sfn "$PWD/ai/pi/extensions" "$HOME/.pi/agent/extensions"
-# mcp.json is gitignored (machine-specific servers); link it only when present
-[[ -f "$PWD/ai/pi/mcp.json" ]] && ln -sfn "$PWD/ai/pi/mcp.json" "$HOME/.pi/agent/mcp.json"
 ln -sfn "$PWD/ai/pi/web-search.json" "$HOME/.pi/web-search.json"
 
 
