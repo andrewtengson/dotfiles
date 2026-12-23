@@ -22,7 +22,7 @@ import {
   shutdownSocket,
   socketDir,
   socketName,
-} from "./lib/toggleterm-sockets.js";
+} from "./sockets.js";
 
 const TOGGLE_KEY = "ctrl+\\";
 const FLOAT_RATIO = 0.9;

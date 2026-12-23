@@ -5,7 +5,7 @@ import {
   shutdownSocket,
   socketDir,
   socketName,
-} from "../extensions/lib/toggleterm-sockets";
+} from "../extensions/toggleterm/sockets.js";
 
 const DIR = "/tmp/tmux-502";
 

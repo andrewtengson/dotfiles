@@ -11,7 +11,7 @@ import type {
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { renderBar } from "./lib/usage-bar";
+import { renderBar } from "./bar.js";
 
 // ============================================================================
 // Types

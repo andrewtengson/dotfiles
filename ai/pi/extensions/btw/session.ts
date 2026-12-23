@@ -8,8 +8,6 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Api, Message, Model } from "@earendil-works/pi-ai";
 import {
   type AgentSession,
@@ -38,13 +36,7 @@ const BTW_STATE_KEY = Symbol.for("dotfiles-btw");
 const SHUTDOWN_TIMEOUT_MS = 2_000;
 
 const BTW_PROMPT = readFileSync(
-  join(
-    dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "..",
-    "prompts",
-    "btw-system.txt",
-  ),
+  new URL("./system.txt", import.meta.url),
   "utf-8",
 ).trimEnd();
 

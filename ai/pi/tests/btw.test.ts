@@ -9,7 +9,7 @@ import {
   isExcludedExtension,
   resolveBtwTarget,
   seedMessages,
-} from "../extensions/lib/btw/context.js";
+} from "../extensions/btw/context.js";
 
 function user(text: string): UserMessage {
   return { role: "user", content: text, timestamp: 1 };
@@ -165,9 +165,20 @@ describe("isExcludedExtension", () => {
     }
   });
 
+  test("excludes directory entrypoints for btw and toggleterm", () => {
+    for (const path of [
+      "/Users/me/.pi/agent/extensions/btw/index.ts",
+      "/Users/me/dotfiles/ai/pi/extensions/toggleterm/index.ts",
+    ]) {
+      expect(isExcludedExtension(path)).toBe(true);
+    }
+  });
+
   test("keeps everything else", () => {
     for (const p of [
       "/Users/me/.pi/agent/extensions/tier-router.ts",
+      "/Users/me/.pi/agent/extensions/tier-router/index.ts",
+      "/Users/me/.pi/agent/extensions/btw-tools/index.ts",
       "/Users/me/.pi/agent/npm/node_modules/pi-subagents/src/extension/index.ts",
       "builtin:codemode",
     ]) {

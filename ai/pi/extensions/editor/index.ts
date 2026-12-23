@@ -27,7 +27,7 @@ import {
   CommandPalette,
   type CommandPaletteItem,
   type CommandPaletteResult,
-} from "./lib/command-palette.js";
+} from "./command-palette.js";
 
 const MIN_BODY_LINES = 2;
 const GIT_CACHE_MS = 3000;

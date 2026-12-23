@@ -5,7 +5,7 @@ import {
   parseCatalog,
   parseServerNames,
   resolveServers,
-} from "../extensions/lib/mcp-optin.js";
+} from "../extensions/mcp-optin/config.js";
 
 describe("parseServerNames", () => {
   test("returns nothing when the flag is absent", () => {

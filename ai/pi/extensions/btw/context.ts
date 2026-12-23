@@ -13,9 +13,9 @@ import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
  * open another side session.
  */
 const EXCLUDED_EXTENSIONS = [
-  /\/extensions\/btw\.ts$/,
+  /\/extensions\/btw(?:\.ts|\/index\.ts)$/,
   /\/extensions\/notify\.ts$/,
-  /\/extensions\/toggleterm\.ts$/,
+  /\/extensions\/toggleterm(?:\.ts|\/index\.ts)$/,
   /\/extensions\/subagent-models\.ts$/,
   /\/pi-intercom\//,
 ];

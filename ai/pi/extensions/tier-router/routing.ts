@@ -4,7 +4,7 @@
  */
 
 import type { Message } from "@earendil-works/pi-ai";
-import type { ThinkingLevel, Tier, TierMap } from "./model-tiers.js";
+import type { ThinkingLevel, Tier, TierMap } from "../lib/model-tiers.js";
 
 export type RoutedTier = Exclude<Tier, "fast">;
 

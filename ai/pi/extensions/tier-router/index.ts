@@ -10,7 +10,7 @@
  * Select `kiro/router` (or another provider's) in /model to turn routing on; select any physical
  * model to turn it off. Tool-call continuations and retries stay on the model that handled the turn
  * so prompt caches and thinking signatures stay valid. The classifier sees only the latest prompt,
- * the two previous user messages, and the last assistant reply's text (see lib/tier-router.ts).
+ * the two previous user messages, and the last assistant reply's text (see routing.ts).
  *
  * Requires a `cloudflare-workers-ai` credential in auth.json. Without it, or when the classifier fails, the router keeps the current tier.
  */
@@ -27,7 +27,7 @@ import {
   type ProviderKey,
   resolveTierMap,
   type TierMap,
-} from "./lib/model-tiers.js";
+} from "../lib/model-tiers.js";
 import {
   buildClassifierState,
   classifierFailureReason,
@@ -37,7 +37,7 @@ import {
   readTierAnswer,
   TIER_QUESTION,
   tierForModel,
-} from "./lib/tier-router.js";
+} from "./routing.js";
 
 const ROUTER_ID = "router";
 // Warm calls take ~0.4s; cold starts on the first message of a session can exceed 1.5s.

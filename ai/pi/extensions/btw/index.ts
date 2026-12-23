@@ -3,7 +3,7 @@
  * back to it. Works while the main agent is streaming.
  *
  * The side session loads the same extensions, skills, AGENTS.md, codemode, tool search, and MCP as
- * a normal session, except process-scoped extensions (see lib/btw/context.ts), and renders in a
+ * a normal session, except process-scoped extensions (see context.ts), and renders in a
  * floating window with pi's own chat components. With a virtual model selected (e.g. kiro/router),
  * it uses the physical model and thinking level that produced the main session's latest response.
  *
@@ -18,18 +18,18 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { SettingsManager } from "@earendil-works/pi-coding-agent";
 import {
+  BTW_OVERLAY_OPTIONS,
+  type BtwDisplaySettings,
+  BtwOverlay,
+} from "./overlay.js";
+import {
   existingSideSession,
   getSideSession,
   resetAllSideSessions,
   resetSideSession,
   type SideSession,
   sessionKey,
-} from "./lib/btw/btw.js";
-import {
-  BTW_OVERLAY_OPTIONS,
-  type BtwDisplaySettings,
-  BtwOverlay,
-} from "./lib/btw/btw-ui.js";
+} from "./session.js";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

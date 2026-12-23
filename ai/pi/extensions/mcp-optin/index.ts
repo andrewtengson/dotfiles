@@ -33,7 +33,7 @@ import {
   parseCatalog,
   parseServerNames,
   resolveServers,
-} from "./lib/mcp-optin.js";
+} from "./config.js";
 
 const FLAG = "mcp";
 

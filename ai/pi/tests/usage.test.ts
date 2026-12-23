@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { renderBar } from "../extensions/lib/usage-bar";
+import { renderBar } from "../extensions/usage/bar.js";
 
 describe("renderBar", () => {
   const theme = { fg: (_color: string, text: string) => text };

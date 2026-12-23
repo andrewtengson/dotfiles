@@ -17,9 +17,9 @@ import type {
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { completeWithProvider } from "./lib/model-complete.js";
-import { type ProviderKey, resolveTierMap } from "./lib/model-tiers.js";
-import { shouldAutoSummarize } from "./lib/session-summary-policy.js";
+import { type ProviderKey, resolveTierMap } from "../lib/model-tiers.js";
+import { completeWithProvider } from "./model-complete.js";
+import { shouldAutoSummarize } from "./policy.js";
 
 const MAX_TOKENS = 300;
 const TOKEN_THRESHOLD = 50_000;

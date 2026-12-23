@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { HexColor } from "./lib/color.js";
-import { generateSystemTheme, toPiThemeJson } from "./lib/system-theme.js";
+import type { HexColor } from "./color.js";
+import { generateSystemTheme, toPiThemeJson } from "./generate.js";
 
 const THEME_DIR = join(homedir(), ".pi", "agent", "themes");
 const THEME_PATH = join(THEME_DIR, "ghostty.json");

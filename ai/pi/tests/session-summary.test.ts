@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { shouldAutoSummarize } from "../extensions/lib/session-summary-policy";
+import { shouldAutoSummarize } from "../extensions/session-summary/policy.js";
 
 describe("shouldAutoSummarize", () => {
   test("skips automatic summaries without UI", () => {
