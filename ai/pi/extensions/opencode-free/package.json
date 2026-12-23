@@ -1,0 +1,11 @@
+{
+  "name": "dotfiles-pi-opencode-free",
+  "private": true,
+  "type": "module",
+  "pi": {
+    "extensions": ["./index.ts"]
+  },
+  "dependencies": {
+    "undici": "^8.14.1"
+  }
+}
