@@ -1,5 +1,5 @@
 /**
- * /usage - Show AI provider usage (Claude, Kiro, Gemini, Codex, xAI)
+ * /usage - Show AI provider usage (Claude, Kiro, Gemini, Codex, xAI, OpenCode)
  */
 
 import { execSync } from "node:child_process";
@@ -10,7 +10,11 @@ import type {
   ExtensionAPI,
   ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import {
+  truncateToWidth,
+  visibleWidth,
+  wrapTextWithAnsi,
+} from "@earendil-works/pi-tui";
 import { renderBar } from "./bar.js";
 
 // ============================================================================
@@ -577,6 +581,151 @@ async function fetchXaiUsage(): Promise<UsageSnapshot> {
 }
 
 // ============================================================================
+// OpenCode (Zen and Go)
+// ============================================================================
+
+// Zen (provider "opencode") is a prepaid wallet: GET /console/api/billing/status
+// returns micro-cent strings and needs a key with Read only (or Full) access;
+// the default personal key gets 403. Go (provider "opencode-go") is a
+// subscription: GET /zen/go/v1/usage returns used percentages per window.
+// Source: https://github.com/anomalyco/opencode/issues/10448
+const ZEN_BILLING_URL = "https://opencode.ai/console/api/billing/status";
+const GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
+const MICRO_CENTS_PER_USD = 100_000_000;
+// opencode-free substitutes this sentinel when no key is configured.
+const ANONYMOUS_KEY = "public";
+
+const GO_WINDOWS: ReadonlyArray<[key: string, label: string]> = [
+  ["rolling", "5h"],
+  ["weekly", "Week"],
+  ["monthly", "Month"],
+];
+
+function microCentsToUsd(value: unknown): number | undefined {
+  if (value == null) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed / MICRO_CENTS_PER_USD : undefined;
+}
+
+export async function fetchOpenCodeZenUsage(
+  key: string | undefined,
+  fetchImpl: typeof fetch = fetch,
+): Promise<UsageSnapshot> {
+  const provider = "OpenCode Zen";
+  if (!key) return { provider, windows: [], error: "Not logged in" };
+  if (key === ANONYMOUS_KEY)
+    return {
+      provider,
+      windows: [],
+      error: "Anonymous free tier; no usage data",
+    };
+
+  try {
+    const resp = await fetchImpl(ZEN_BILLING_URL, {
+      headers: { Accept: "application/json", Authorization: `Bearer ${key}` },
+    });
+    if (resp.status === 403)
+      return {
+        provider,
+        windows: [],
+        error:
+          "Key cannot read billing; set OPENCODE_READ_KEY to a Read only key",
+      };
+    if (!resp.ok)
+      return { provider, windows: [], error: `HTTP ${resp.status}` };
+
+    const data = (await resp.json()) as Record<string, unknown>;
+    const balance = microCentsToUsd(data.balanceMicroCents);
+    const available = microCentsToUsd(data.availableMicroCents) ?? balance;
+    const limit = microCentsToUsd(data.creditLimitMicroCents);
+    if (available === undefined)
+      return { provider, windows: [], error: "No data" };
+
+    const window: RateWindow =
+      limit && limit > 0
+        ? {
+            label: "Credit",
+            usedPercent: Math.min(
+              100,
+              Math.max(0, ((limit - available) / limit) * 100),
+            ),
+            detail: `$${available.toFixed(2)} available, $${limit.toFixed(2)} limit`,
+          }
+        : {
+            label: "Balance",
+            usedPercent: 0,
+            detail: `$${available.toFixed(2)} available`,
+          };
+    const plan =
+      typeof data.billingMode === "string" ? data.billingMode : undefined;
+    return { provider, windows: [window], plan };
+  } catch (e) {
+    return {
+      provider,
+      windows: [],
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
+export async function fetchOpenCodeGoUsage(
+  key: string | undefined,
+  fetchImpl: typeof fetch = fetch,
+): Promise<UsageSnapshot> {
+  const provider = "OpenCode Go";
+  if (!key || key === ANONYMOUS_KEY)
+    return { provider, windows: [], error: "Not logged in" };
+
+  try {
+    const resp = await fetchImpl(GO_USAGE_URL, {
+      headers: { Accept: "application/json", Authorization: `Bearer ${key}` },
+    });
+    if (resp.status === 401)
+      return { provider, windows: [], error: "API key rejected" };
+    if (resp.status === 403)
+      return {
+        provider,
+        windows: [],
+        error: "No OpenCode Go subscription on this key",
+      };
+    if (!resp.ok)
+      return { provider, windows: [], error: `HTTP ${resp.status}` };
+
+    const data = (await resp.json()) as {
+      usage?: Record<
+        string,
+        { status?: unknown; percent?: unknown; resetsAt?: unknown } | undefined
+      >;
+    };
+    const windows: RateWindow[] = [];
+    for (const [key, label] of GO_WINDOWS) {
+      const bucket = data.usage?.[key];
+      if (typeof bucket?.percent !== "number") continue;
+      const reset =
+        typeof bucket.resetsAt === "string"
+          ? `resets ${formatReset(new Date(bucket.resetsAt))}`
+          : undefined;
+      const limited =
+        bucket.status === "rate-limited" ? "rate limited" : undefined;
+      windows.push({
+        label,
+        usedPercent: Math.min(100, Math.max(0, bucket.percent)),
+        detail: [limited, reset].filter(Boolean).join(", ") || undefined,
+      });
+    }
+    if (windows.length === 0)
+      return { provider, windows: [], error: "No data" };
+    return { provider, windows };
+  } catch (e) {
+    return {
+      provider,
+      windows: [],
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
+// ============================================================================
 // UI
 // ============================================================================
 
@@ -608,6 +757,8 @@ class UsageComponent {
     provider: string,
     resolveToken: (provider: string) => Promise<string | undefined>,
   ) {
+    const safeResolve = (id: string): Promise<string | undefined> =>
+      resolveToken(id).catch(() => undefined);
     const fetchers: Record<string, () => Promise<UsageSnapshot>> = {
       kiro: () => fetchKiroUsage(() => resolveToken("kiro")),
       anthropic: () => fetchClaudeUsage(() => resolveToken("anthropic")),
@@ -616,6 +767,14 @@ class UsageComponent {
       openai: fetchCodexUsage,
       xai: fetchXaiUsage,
       "xai-auth": fetchXaiUsage,
+      // The default Zen key cannot read billing; OPENCODE_READ_KEY lets a
+      // Read only key handle /usage without widening the inference key.
+      opencode: async () =>
+        fetchOpenCodeZenUsage(
+          process.env.OPENCODE_READ_KEY ?? (await safeResolve("opencode")),
+        ),
+      "opencode-go": async () =>
+        fetchOpenCodeGoUsage(await safeResolve("opencode-go")),
     };
 
     const fetcher = fetchers[provider];
@@ -653,8 +812,10 @@ class UsageComponent {
     const hLine = "\u2500".repeat(boxW - 2);
 
     const box = (content: string) => {
-      const pad = Math.max(0, innerW - visibleWidth(content));
-      return `${dim("\u2502")} ${content}${" ".repeat(pad)} ${dim("\u2502")}`;
+      // Truncate as a backstop so no line can push the right border out.
+      const fitted = truncateToWidth(content, innerW);
+      const pad = Math.max(0, innerW - visibleWidth(fitted));
+      return `${dim("\u2502")} ${fitted}${" ".repeat(pad)} ${dim("\u2502")}`;
     };
 
     const lines: string[] = [];
@@ -672,7 +833,9 @@ class UsageComponent {
         lines.push(box(bold(u.provider) + planStr));
 
         if (u.error) {
-          lines.push(box(dim(`  ${u.error}`)));
+          for (const line of wrapTextWithAnsi(u.error, innerW - 2)) {
+            lines.push(box(dim(`  ${line}`)));
+          }
         } else {
           const labelWidth = Math.max(
             8,
