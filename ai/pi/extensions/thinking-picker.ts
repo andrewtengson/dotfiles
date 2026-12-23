@@ -9,7 +9,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const SHORTCUT = "ctrl+h";
 
-export default function(pi: ExtensionAPI) {
+export default function (pi: ExtensionAPI) {
   pi.registerShortcut(SHORTCUT, {
     description: "Select thinking level",
     handler: async (ctx) => {

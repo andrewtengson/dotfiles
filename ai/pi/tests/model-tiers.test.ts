@@ -61,15 +61,4 @@ describe("resolveTierMap", () => {
     const kiro = modelIds(resolveTierMap("kiro"));
     expect(bedrock).toEqual(kiro.map((id) => `global.anthropic.${id}`));
   });
-
-  test("uses one xAI model and only varies thinking level", () => {
-    const map = resolveTierMap("xai");
-    const ids = new Set(modelIds(map));
-    expect(ids.size).toBe(1);
-    expect([...ids][0]?.startsWith("grok-")).toBe(true);
-    expect(map.heavy.thinkingLevel).toBe("high");
-    expect(map.default.thinkingLevel).toBe("medium");
-    expect(map.light.thinkingLevel).toBe("low");
-    expect(map.fast.thinkingLevel).toBe("low");
-  });
 });

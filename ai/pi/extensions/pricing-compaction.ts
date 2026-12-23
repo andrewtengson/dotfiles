@@ -43,9 +43,7 @@ export function shouldCompactBeforeLongContext(input: {
 }
 
 export type PricingCompactionAction =
-  | "skip"
-  | "compact"
-  | "compact-and-continue";
+  "skip" | "compact" | "compact-and-continue";
 
 export function pricingCompactionAction(input: {
   compacting: boolean;
