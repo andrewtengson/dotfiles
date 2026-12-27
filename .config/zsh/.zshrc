@@ -18,7 +18,6 @@ zsh_add_file zsh-exports
 zsh_add_file zsh-aliases
 zsh_add_file custom-functions
 zsh_add_file agnoster-mod.zsh-theme
-zsh_add_plugin zsh-users/zsh-syntax-highlighting
 
 autoload -U compinit
 zmodload -i zsh/complist
@@ -41,3 +40,6 @@ bindkey '^x^e' edit-command-line
 if which zoxide > /dev/null 2>&1; then
   eval "$(zoxide init --cmd cd zsh)"
 fi
+
+# zsh-syntax-highlighting must be sourced last, after compinit and widget setup
+zsh_add_plugin zsh-users/zsh-syntax-highlighting
