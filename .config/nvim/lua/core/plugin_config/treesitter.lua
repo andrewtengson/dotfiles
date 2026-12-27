@@ -24,6 +24,7 @@ configs.setup({
     "java",
     "javascript",
     "json",
+    "kotlin",
     "lua",
     "make",
     "markdown",

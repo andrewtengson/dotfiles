@@ -13,6 +13,7 @@ local servers = {
   "clangd",
   "rust_analyzer",
   "jdtls",
+  "kotlin_lsp",
   "html",
   "cssls",
   "taplo",
