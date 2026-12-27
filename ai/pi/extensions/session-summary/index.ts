@@ -17,9 +17,9 @@ import type {
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { type ProviderKey, resolveTierMap } from "../lib/model-tiers.js";
 import { completeWithProvider } from "./model-complete.js";
 import { shouldAutoSummarize } from "./policy.js";
+import { resolveSummaryModel } from "./resolve-model.js";
 
 const MAX_TOKENS = 300;
 const TOKEN_THRESHOLD = 50_000;
@@ -112,19 +112,13 @@ export default function sessionSummaryExtension(pi: ExtensionAPI) {
   }
 
   function resolveModel(ctx: ExtensionContext) {
-    const currentModel = ctx.model;
-    if (!currentModel) return undefined;
+    const resolved = resolveSummaryModel(ctx.model, (provider, id) =>
+      ctx.modelRegistry.find(provider, id),
+    );
+    if (!resolved) return undefined;
 
-    const provider = currentModel.provider as string;
-    const tierMap = resolveTierMap(provider as ProviderKey, currentModel.id);
-    if (!tierMap) return undefined;
-
-    const fast = tierMap.fast;
-    const model = ctx.modelRegistry.find(provider, fast.modelId);
-    if (!model) return undefined;
-
-    resolvedModelName = `${provider}/${fast.modelId}`;
-    return model;
+    resolvedModelName = resolved.label;
+    return resolved.model;
   }
 
   async function generateSummary(ctx: ExtensionContext) {
