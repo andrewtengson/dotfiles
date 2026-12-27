@@ -27,6 +27,11 @@ const { default: extension } = await import(extensionPath);
 function load(
   handlers: Map<string, () => Promise<void>> = new Map(),
   cwd?: string,
+  readTool?: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  },
 ): Provider {
   let registered: Provider | undefined;
   extension({
@@ -35,6 +40,9 @@ function load(
     },
     getSettings() {
       return {};
+    },
+    getAllTools() {
+      return readTool ? [readTool] : [];
     },
     on(event: string, handler: (...args: unknown[]) => Promise<void>) {
       handlers.set(event, handler);
@@ -346,6 +354,108 @@ test("refuses free requests without a real read tool instead of advertising a st
       { apiKey: "public" },
     ),
   ).toThrow("Enable Pi's read tool");
+});
+
+const registeredReadTool = {
+  name: "read",
+  description: "Read the contents of a file.",
+  parameters: {
+    type: "object",
+    properties: { path: { type: "string" } },
+    required: ["path"],
+  },
+};
+
+test("tool-less internal requests declare Pi's registered read tool", async () => {
+  const provider = load(new Map(), undefined, registeredReadTool);
+  const model = provider.getModels().find((entry) => entry.id === "big-pickle");
+  if (!model) throw new Error("Missing Big Pickle");
+  let payload = "";
+  const result = await provider
+    .streamSimple(
+      model,
+      {
+        messages: [
+          {
+            role: "system",
+            content: "You are a context summarization assistant.",
+            timestamp: 1,
+          },
+          {
+            role: "user",
+            content: "Summarize this conversation.",
+            timestamp: 2,
+          },
+        ],
+      },
+      {
+        apiKey: "public",
+        fetch: (async (_input, init) => {
+          payload = String(init?.body);
+          return new Response(responseBody, {
+            headers: { "content-type": "text/event-stream" },
+          });
+        }) as typeof fetch,
+      },
+    )
+    .result();
+  expect(result.errorMessage).toBeUndefined();
+  const body = JSON.parse(payload) as {
+    tool_choice?: string;
+    tools?: { function?: { name?: string; parameters?: unknown } }[];
+  };
+  expect(body.tool_choice).toBe("none");
+  expect(body.tools?.some((tool) => tool.function?.name === "read")).toBe(true);
+  expect(
+    body.tools?.find((tool) => tool.function?.name === "read")?.function
+      ?.parameters,
+  ).toEqual(registeredReadTool.parameters);
+});
+
+test("session-summary raw Context requests are normalized and declare read", async () => {
+  const provider = load(new Map(), "/work/session-project", registeredReadTool);
+  const model = provider.getModels().find((entry) => entry.id === "big-pickle");
+  if (!model) throw new Error("Missing Big Pickle");
+  let payload = "";
+  const result = await provider
+    .streamSimple(
+      model,
+      {
+        systemPrompt: "You are a concise summarizer.",
+        messages: [
+          {
+            role: "user",
+            content: [{ type: "text", text: "Summarize this session." }],
+            timestamp: 1,
+          },
+        ],
+      } as unknown as TranscriptContext,
+      {
+        apiKey: "public",
+        fetch: (async (_input, init) => {
+          payload = String(init?.body);
+          return new Response(responseBody, {
+            headers: { "content-type": "text/event-stream" },
+          });
+        }) as typeof fetch,
+      },
+    )
+    .result();
+  expect(result.errorMessage).toBeUndefined();
+  const body = JSON.parse(payload) as {
+    tool_choice?: string;
+    tools?: { function?: { name?: string } }[];
+    messages?: { role?: string; content?: string }[];
+  };
+  expect(body.tool_choice).toBe("none");
+  expect(body.tools?.some((tool) => tool.function?.name === "read")).toBe(true);
+  expect(body.messages?.[0]?.role).toBe("system");
+  expect(JSON.stringify(body.messages?.[0]?.content)).toContain(
+    "You are a concise summarizer.",
+  );
+  expect(JSON.stringify(body.messages?.[0]?.content)).toContain(
+    "Working directory:",
+  );
 });
 
 test("free requests carry the session working directory without changing the transcript", async () => {

@@ -2,7 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   getCurrentTools,
   type ModelCost,
+  normalizeContext,
   type StreamOptions,
+  type Tool,
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
@@ -50,27 +52,51 @@ function isOpenCode(baseUrl: string): boolean {
 function withEnvironment(
   context: TranscriptContext,
   directory: string,
-): TranscriptContext {
-  if (!getCurrentTools(context.messages).some((tool) => tool.name === "read")) {
+  pi: ExtensionAPI,
+): { context: TranscriptContext; injectedRead: boolean } {
+  const normalized = normalizeContext(context);
+  const [head, ...tail] = normalized.messages;
+  if (head?.role !== "system")
+    throw new Error("OpenCode requires a leading system message");
+  const tools = getCurrentTools(normalized.messages);
+  let readTool = tools.find((tool) => tool.name === "read");
+  let injectedRead = false;
+  if (!readTool && tools.length === 0) {
+    // Pi's internal one-shot requests (compaction and session summaries) carry no
+    // tools, but OpenCode's free tier rejects any request without a real read tool.
+    const registered = pi.getAllTools().find((tool) => tool.name === "read");
+    if (registered) {
+      readTool = {
+        name: registered.name,
+        description: registered.description,
+        parameters: JSON.parse(
+          JSON.stringify(registered.parameters),
+        ) as Tool["parameters"],
+      };
+      injectedRead = true;
+    }
+  }
+  if (!readTool) {
     throw new Error(
       "Enable Pi's read tool to use OpenCode free models; no placeholder tool is injected.",
     );
   }
-  const [head, ...tail] = context.messages;
-  if (head?.role !== "system")
-    throw new Error("OpenCode requires a leading system message");
   return {
-    ...context,
-    messages: [
-      {
-        ...head,
-        sections: {
-          ...head.sections,
-          "opencode-env": `<env>\n  Working directory: ${directory}\n</env>`,
+    injectedRead,
+    context: {
+      ...normalized,
+      messages: [
+        {
+          ...head,
+          sections: {
+            ...head.sections,
+            "opencode-env": `<env>\n  Working directory: ${directory}\n</env>`,
+          },
+          ...(injectedRead ? { toolsAdded: [readTool] } : {}),
         },
-      },
-      ...tail,
-    ],
+        ...tail,
+      ],
+    },
   };
 }
 
@@ -138,7 +164,10 @@ export default function opencodeFree(pi: ExtensionAPI): void {
     }
     return session;
   };
-  const optionsFor = <T extends StreamOptions>(options?: T): T =>
+  const optionsFor = <T extends StreamOptions>(
+    options: T | undefined,
+    injectedRead: boolean,
+  ): T =>
     Object.assign({}, options, {
       fetch: options?.fetch ?? opencodeFetch,
       headers: {
@@ -158,6 +187,7 @@ export default function opencodeFree(pi: ExtensionAPI): void {
           .digest("hex"),
         "x-opencode-session": sessionFor(options?.sessionId),
       },
+      ...(injectedRead ? { toolChoice: "none" as const } : {}),
     });
 
   pi.registerProvider({
@@ -185,10 +215,15 @@ export default function opencodeFree(pi: ExtensionAPI): void {
       if (!free && isOpenCode(model.baseUrl) && options?.apiKey === "public")
         throw new Error(`${model.id} requires an OpenCode API key`);
       const compatible = free && isOpenCode(model.baseUrl);
+      const environment = compatible
+        ? withEnvironment(context, directory, pi)
+        : undefined;
       return provider.streamSimple(
         model,
-        compatible ? withEnvironment(context, directory) : context,
-        compatible ? optionsFor(options) : options,
+        environment?.context ?? context,
+        compatible
+          ? optionsFor(options, environment?.injectedRead ?? false)
+          : options,
       );
     },
     stream(model, context, options) {
@@ -196,10 +231,15 @@ export default function opencodeFree(pi: ExtensionAPI): void {
       if (!free && isOpenCode(model.baseUrl) && options?.apiKey === "public")
         throw new Error(`${model.id} requires an OpenCode API key`);
       const compatible = free && isOpenCode(model.baseUrl);
+      const environment = compatible
+        ? withEnvironment(context, directory, pi)
+        : undefined;
       return provider.stream(
         model,
-        compatible ? withEnvironment(context, directory) : context,
-        compatible ? optionsFor(options) : options,
+        environment?.context ?? context,
+        compatible
+          ? optionsFor(options, environment?.injectedRead ?? false)
+          : options,
       );
     },
     auth: {
