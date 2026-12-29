@@ -38,8 +38,8 @@ const KIRO_OPENAI_TIERS = {
 
 const ANTHROPIC_TIERS = {
   heavy: { modelId: "claude-opus-5-5", thinkingLevel: "medium" },
-  default: { modelId: "claude-sonnet-5-5", thinkingLevel: "high" },
-  light: { modelId: "claude-sonnet-5-5", thinkingLevel: "low" },
+  default: { modelId: "claude-sonnet-5-6", thinkingLevel: "high" },
+  light: { modelId: "claude-sonnet-5-6", thinkingLevel: "low" },
   fast: { modelId: "claude-haiku-5-5", thinkingLevel: "low" },
 } satisfies Record<Tier, TierTarget>;
 
